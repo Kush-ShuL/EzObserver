@@ -34,20 +34,7 @@ public class PermissionManager {
      */
     private void registerPermissions() {
         try {
-            // 管理员权限
-            Bukkit.getPluginManager().addPermission(new Permission(
-                PERMISSION_ADMIN,
-                "EzObserver 管理员权限 - 所有命令的访问权限",
-                PermissionDefault.OP
-            ));
-            
-            // 绕过检测权限
-            Bukkit.getPluginManager().addPermission(new Permission(
-                PERMISSION_BYPASS,
-                "EzObserver 绕过检测权限 - 不会被检测系统检查",
-                PermissionDefault.FALSE
-            ));
-            
+            // admin 和 bypass 已由 plugin.yml 注册
             // 扫描权限
             Bukkit.getPluginManager().addPermission(new Permission(
                 PERMISSION_SCAN,

@@ -8,7 +8,7 @@ EzObserver 旨在解决这一问题，它通过实时监听服务器内物品的
 ## 技术栈
 *   **语言**: Java
 *   **构建工具**: Gradle
-*   **API**: Spigot/Paper API (兼容 1.20 版本及以上，支持 Folia)
+*   **服务端**：Spigot、Paper、Purpur 和 Folia（Minecraft 1.20.4–1.21.11、26.1–26.3）
 
 ## 功能详情
 *   **物品移动监听**: 插件会监听所有涉及物品移动的事件，包括但不限于：
@@ -27,7 +27,7 @@ EzObserver 旨在解决这一问题，它通过实时监听服务器内物品的
     *   记录违规行为并通知管理员。
 
 ## 安装
-1.  确保您的 Minecraft 服务器运行的是 Spigot、Paper 或 Folia 1.20 或更高版本。
+1.  Minecraft 26.1–26.3 请使用 Java 25，1.20.4–1.21.11 请使用 Java 21。
 2.  从 [发布页面](https://github.com/Kush-ShuL/EzObserver/releases) 下载最新版本的 `EzObserver.jar` 文件。
 3.  将下载的 `EzObserver.jar` 文件放入您的 Minecraft 服务器的 `plugins` 文件夹中。
 4.  启动或重启您的服务器。

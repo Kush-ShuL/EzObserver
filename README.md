@@ -8,7 +8,7 @@ EzObserver aims to address this issue by real-time monitoring of item movement e
 ## Technology Stack
 *   **Language**: Java
 *   **Build Tool**: Gradle
-*   **API**: Spigot/Paper API (compatible with 1.20+ versions, supports Folia)
+*   **Servers**: Spigot, Paper, Purpur and Folia (Minecraft 1.20.4–1.21.11 and 26.1–26.3)
 
 ## Feature Details
 *   **Item Movement Monitoring**: The plugin monitors all item movement events, including but not limited to:
@@ -27,7 +27,7 @@ EzObserver aims to address this issue by real-time monitoring of item movement e
     *   Logging violations and notifying administrators.
 
 ## Installation
-1.  Ensure your Minecraft server is running Spigot, Paper, or Folia 1.20 or higher.
+1.  Use Java 25 for Minecraft 26.1–26.3 or Java 21 for 1.20.4–1.21.11.
 2.  Download the latest `EzObserver.jar` file from the [releases page](https://github.com/Kush-ShuL/EzObserver/releases).
 3.  Place the downloaded `EzObserver.jar` file into your Minecraft server's `plugins` folder.
 4.  Start or restart your server.

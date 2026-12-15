@@ -385,7 +385,8 @@ public class EnchantmentConflictManager {
                     continue;
                 }
                 
-                if (areConflicting(enchantName, otherEnchantName, item.getType())) {
+                // 新材料和附魔（如铜制工具、重锤）由当前服务器提供冲突规则。
+                if (enchant.conflictsWith(otherEnchant) || areConflicting(enchantName, otherEnchantName, item.getType())) {
                     conflictGroup.add(otherEnchantName);
                 }
             }
@@ -408,30 +409,18 @@ public class EnchantmentConflictManager {
         List<String> removedEnchantments = new ArrayList<>();
         List<Set<String>> conflictGroups = findConflictingEnchantments(item);
         
-        for (Set<String> conflictGroup : conflictGroups) {
-            // 移除冲突组中的所有附魔
-            for (String enchantName : conflictGroup) {
-                Enchantment enchant = findEnchantmentByName(enchantName);
-                if (enchant != null && item.containsEnchantment(enchant)) {
-                    item.removeEnchantment(enchant);
-                    removedEnchantments.add(enchantName);
-                }
+        if (conflictGroups.isEmpty()) {
+            return removedEnchantments;
+        }
+        for (Enchantment enchant : new ArrayList<>(item.getEnchantments().keySet())) {
+            String name = enchant.getKey().getKey();
+            if (conflictGroups.stream().anyMatch(group -> group.contains(name))) {
+                item.removeEnchantment(enchant);
+                removedEnchantments.add(name);
             }
         }
         
         return removedEnchantments;
-    }
-    
-    /**
-     * 根据附魔名称查找Enchantment对象
-     */
-    private Enchantment findEnchantmentByName(String name) {
-        for (Enchantment enchant : Enchantment.values()) {
-            if (enchant.getKey().getKey().equals(name)) {
-                return enchant;
-            }
-        }
-        return null;
     }
     
     /**

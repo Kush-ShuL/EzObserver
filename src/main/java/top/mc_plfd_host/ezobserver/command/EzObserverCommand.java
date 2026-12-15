@@ -1,7 +1,6 @@
 package top.mc_plfd_host.ezobserver.command;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.platform.bukkit.BukkitAudiences;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -12,7 +11,7 @@ import top.mc_plfd_host.ezobserver.EzObserver;
 import top.mc_plfd_host.ezobserver.checker.ItemChecker;
 import top.mc_plfd_host.ezobserver.config.MessageManager;
 
-import javax.annotation.Nonnull;
+import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -30,7 +29,7 @@ public class EzObserverCommand implements CommandExecutor, TabCompleter {
     }
 
     @Override
-    public boolean onCommand(@Nonnull CommandSender sender, @Nonnull Command command, @Nonnull String label, @Nonnull String[] args) {
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         MessageManager messages = plugin.getMessageManager();
         
         if (!sender.hasPermission("ezobserver.admin")) {
@@ -80,9 +79,7 @@ public class EzObserverCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendMessage(CommandSender sender, Component component) {
-        try (BukkitAudiences adventure = plugin.adventure()) {
-            adventure.sender(sender).sendMessage(component);
-        }
+        plugin.adventure().sender(sender).sendMessage(component);
     }
 
     private void sendHelp(CommandSender sender) {
@@ -234,7 +231,7 @@ public class EzObserverCommand implements CommandExecutor, TabCompleter {
     }
     
     @Override
-    public List<String> onTabComplete(@Nonnull CommandSender sender, @Nonnull Command command, @Nonnull String alias, @Nonnull String[] args) {
+    public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
         List<String> completions = new ArrayList<>();
         
         if (args.length == 1) {

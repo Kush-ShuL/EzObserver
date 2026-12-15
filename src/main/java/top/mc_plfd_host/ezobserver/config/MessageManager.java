@@ -94,7 +94,11 @@ public class MessageManager {
         String message = messages.getOrDefault(key, "Missing message: " + key);
         List<TagResolver> resolvers = new ArrayList<>();
         for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-            resolvers.add(Placeholder.parsed(entry.getKey(), convertLegacyToMiniMessage(entry.getValue())));
+            String name = entry.getKey();
+            message = message.replace("{" + name + "}", "<" + name + ">");
+            resolvers.add(name.equals("status")
+                ? Placeholder.parsed(name, convertLegacyToMiniMessage(entry.getValue()))
+                : Placeholder.unparsed(name, entry.getValue()));
         }
         return miniMessage.deserialize(convertLegacyToMiniMessage(message), TagResolver.resolver(resolvers));
     }

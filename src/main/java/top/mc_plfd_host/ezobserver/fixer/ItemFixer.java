@@ -1,11 +1,9 @@
 package top.mc_plfd_host.ezobserver.fixer;
 
-import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.BlockState;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.Material;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -27,11 +25,9 @@ import top.mc_plfd_host.ezobserver.config.EnchantmentConflictManager;
 import top.mc_plfd_host.ezobserver.config.PotionEffectLimitManager;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 public class ItemFixer {
 
@@ -95,24 +91,9 @@ public class ItemFixer {
         // 修正属性修饰符
         if (fixedItem.hasItemMeta()) {
             ItemMeta meta = fixedItem.getItemMeta();
-            if (meta != null) {
-                boolean metaChanged = false;
-                
-                // 修正超限属性修饰符
-                if (meta.hasAttributeModifiers()) {
-                    fixAttributeModifiers(meta);
-                    metaChanged = true;
-                }
-                
-                // 修正OP物品属性数量
-                if (meta.hasAttributeModifiers()) {
-                    fixOpAttributes(meta);
-                    metaChanged = true;
-                }
-                
-                if (metaChanged) {
-                    fixedItem.setItemMeta(meta);
-                }
+            if (meta != null && meta.hasAttributeModifiers() && !configManager.isIgnoredNbtMeta(meta)) {
+                fixAttributeModifiers(meta);
+                fixedItem.setItemMeta(meta);
             }
         }
 
@@ -287,120 +268,45 @@ public class ItemFixer {
     }
 
     private void fixAttributeModifiers(ItemMeta meta) {
-        if (!meta.hasAttributeModifiers()) {
+        var modifiers = meta.getAttributeModifiers();
+        if (modifiers == null) {
             return;
         }
 
-        // 若该物品来自被忽略的 NBT 路径(如 MythicMobs/ItemsAdder/MMOItems),
-        // 跳过属性修饰符修正,保留其合法来源
-        if (configManager.isIgnoredNbtMeta(meta)) {
-            return;
-        }
-
-        for (Attribute attribute : Attribute.values()) {
-            Collection<AttributeModifier> modifiers = meta.getAttributeModifiers(attribute);
-            if (modifiers != null && !modifiers.isEmpty()) {
-                List<AttributeModifier> toRemove = new ArrayList<>();
-                List<AttributeModifier> toAdd = new ArrayList<>();
-
-                for (AttributeModifier modifier : modifiers) {
-                    double amount = modifier.getAmount();
-                    double limit = configManager.getAttributeLimit(attribute.name());
-
-                    if (Math.abs(amount) > limit) {
-                        if (configManager.isDowngradeAttributes()) {
-                            // 降级到限制值
-                            toRemove.add(modifier);
-                            double newAmount = amount > 0 ? limit : -limit;
-                            
-                            // 使用新的构造方法（兼容新版本API）
-                            EquipmentSlot slot = modifier.getSlot();
-                            AttributeModifier newModifier;
-                            if (slot != null) {
-                                newModifier = new AttributeModifier(
-                                    UUID.randomUUID(),
-                                    modifier.getName(),
-                                    newAmount,
-                                    modifier.getOperation(),
-                                    slot
-                                );
-                            } else {
-                                newModifier = new AttributeModifier(
-                                    UUID.randomUUID(),
-                                    modifier.getName(),
-                                    newAmount,
-                                    modifier.getOperation()
-                                );
-                            }
-                            toAdd.add(newModifier);
-                            plugin.getLogger().info("已将属性 " + attribute.name() + " 从 " + amount + " 降级到 " + newAmount);
-                        } else if (configManager.isRemoveOverLimitAttributes()) {
-                            // 移除超限属性修饰符
-                            toRemove.add(modifier);
-                            plugin.getLogger().info("已移除超限属性修饰符: " + attribute.name() + " (值 " + amount + ")");
-                        }
-                    }
-                }
-
-                for (AttributeModifier modifier : toRemove) {
-                    meta.removeAttributeModifier(attribute, modifier);
-                }
-                for (AttributeModifier modifier : toAdd) {
-                    meta.addAttributeModifier(attribute, modifier);
-                }
+        for (var entry : modifiers.entries()) {
+            var attribute = entry.getKey();
+            AttributeModifier modifier = entry.getValue();
+            String name = ConfigManager.attributeName(attribute);
+            double amount = modifier.getAmount();
+            double limit = configManager.getAttributeLimit(name);
+            if (Math.abs(amount) <= limit) {
+                continue;
             }
-        }
-    }
 
-    private void fixOpAttributes(ItemMeta meta) {
-        if (!configManager.isOpItemsEnabled()) {
-            return;
-        }
-
-        if (!meta.hasAttributeModifiers()) {
-            return;
-        }
-
-        // 若该物品来自被忽略的 NBT 路径(如 MythicMobs/ItemsAdder/MMOItems),
-        // 跳过属性数量修正,保留其合法来源
-        if (configManager.isIgnoredNbtMeta(meta)) {
-            return;
-        }
-
-        // 计算总属性修饰符数量
-        int totalCount = 0;
-        
-        for (Attribute attribute : Attribute.values()) {
-            Collection<AttributeModifier> modifiers = meta.getAttributeModifiers(attribute);
-            if (modifiers != null && !modifiers.isEmpty()) {
-                totalCount += modifiers.size();
+            if (configManager.isDowngradeAttributes()) {
+                // 只替换数值，保留新版的标识和槽位组，以及旧版的 UUID。
+                double newAmount = Math.copySign(limit, amount);
+                var data = new HashMap<>(modifier.serialize());
+                data.put("amount", newAmount);
+                AttributeModifier replacement = AttributeModifier.deserialize(data);
+                meta.removeAttributeModifier(attribute, modifier);
+                meta.addAttributeModifier(attribute, replacement);
+                plugin.getLogger().info("已将属性 " + name + " 从 " + amount + " 降级到 " + newAmount);
+            } else if (configManager.isRemoveOverLimitAttributes()) {
+                meta.removeAttributeModifier(attribute, modifier);
+                plugin.getLogger().info("已移除超限属性修饰符: " + name + " (值 " + amount + ")");
             }
         }
 
-        int maxCount = configManager.getMaxAttributeCount();
-        
-        // 如果属性数量超限，移除多余的属性
-        if (totalCount > maxCount) {
-            plugin.getLogger().info("检测到OP物品: 属性修饰符数量 " + totalCount + " 超过限制 " + maxCount);
-            
-            int toRemoveCount = totalCount - maxCount;
-            int removed = 0;
-            
-            for (Attribute attribute : Attribute.values()) {
-                if (removed >= toRemoveCount) {
-                    break;
-                }
-                
-                Collection<AttributeModifier> modifiers = meta.getAttributeModifiers(attribute);
-                if (modifiers != null && !modifiers.isEmpty()) {
-                    for (AttributeModifier modifier : new ArrayList<>(modifiers)) {
-                        if (removed >= toRemoveCount) {
-                            break;
-                        }
-                        
-                        meta.removeAttributeModifier(attribute, modifier);
-                        removed++;
-                        plugin.getLogger().info("移除多余属性修饰符: " + attribute.name());
+        if (configManager.isOpItemsEnabled()) {
+            var remaining = meta.getAttributeModifiers();
+            if (remaining != null && remaining.size() > configManager.getMaxAttributeCount()) {
+                int excess = remaining.size() - configManager.getMaxAttributeCount();
+                for (var entry : remaining.entries()) {
+                    meta.removeAttributeModifier(entry.getKey(), entry.getValue());
+                    plugin.getLogger().info("移除多余属性修饰符: " + ConfigManager.attributeName(entry.getKey()));
+                    if (--excess == 0) {
+                        break;
                     }
                 }
             }
@@ -766,11 +672,6 @@ public class ItemFixer {
      * - 包含特殊盔甲架（ShowArms, Small等属性）
      */
     private void fixBundle(ItemStack item) {
-        // 检查是否是收纳袋
-        if (item.getType() != Material.BUNDLE) {
-            return;
-        }
-        
         if (!item.hasItemMeta()) {
             return;
         }

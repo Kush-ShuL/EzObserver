@@ -1,8 +1,6 @@
  package top.mc_plfd_host.ezobserver.checker;
 
 import org.bukkit.Material;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.BlockState;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.Inventory;
@@ -27,7 +25,6 @@ import top.mc_plfd_host.ezobserver.config.EnchantmentConflictManager;
 import top.mc_plfd_host.ezobserver.config.PotionEffectLimitManager;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -78,7 +75,7 @@ public class ItemChecker {
             violations.addAll(checkEnchantments(item));
             violations.addAll(checkIllegalEnchantments(item));
             violations.addAll(checkConflictingEnchantments(item));
-            violations.addAll(checkOpItem(item));
+            violations.addAll(checkOpEnchantments(item));
         }
         
         // 检查物品元数据（仅在必要时）
@@ -205,7 +202,8 @@ public class ItemChecker {
     private List<String> checkAttributeModifiers(ItemMeta meta) {
         List<String> violations = new ArrayList<>();
 
-        if (!meta.hasAttributeModifiers()) {
+        var modifiers = meta.getAttributeModifiers();
+        if (modifiers == null || modifiers.isEmpty()) {
             return violations;
         }
 
@@ -215,19 +213,17 @@ public class ItemChecker {
             return violations;
         }
 
-        for (Attribute attribute : Attribute.values()) {
-            Collection<AttributeModifier> modifiers = meta.getAttributeModifiers(attribute);
-            if (modifiers != null && !modifiers.isEmpty()) {
-                for (AttributeModifier modifier : modifiers) {
-                    double amount = modifier.getAmount();
-                    double limit = configManager.getAttributeLimit(attribute.name());
-                    
-                    if (Math.abs(amount) > limit) {
-                        violations.add(String.format("属性修饰符 %s 值 %.2f 超过限制 %.2f",
-                            attribute.name(), amount, limit));
-                    }
-                }
+        for (var entry : modifiers.entries()) {
+            String name = ConfigManager.attributeName(entry.getKey());
+            double amount = entry.getValue().getAmount();
+            double limit = configManager.getAttributeLimit(name);
+            if (Math.abs(amount) > limit) {
+                violations.add(String.format("属性修饰符 %s 值 %.2f 超过限制 %.2f", name, amount, limit));
             }
+        }
+        if (configManager.isOpItemsEnabled() && modifiers.size() > configManager.getMaxAttributeCount()) {
+            violations.add(String.format("OP物品: 属性修饰符数量 %d 超过限制 %d",
+                modifiers.size(), configManager.getMaxAttributeCount()));
         }
         
         return violations;
@@ -292,6 +288,9 @@ public class ItemChecker {
         
         // 检查不可破坏属性
         violations.addAll(checkUnbreakable(meta, type));
+        if (meta instanceof BundleMeta bundle) {
+            violations.addAll(checkBundle(bundle));
+        }
         
         return violations;
     }
@@ -338,11 +337,6 @@ public class ItemChecker {
             violations.addAll(checkContainer(item));
         }
         
-        // 检查收纳袋
-        if (type == Material.BUNDLE) {
-            violations.addAll(checkBundle(item));
-        }
-        
         // 检查空数据物品
         violations.addAll(checkEmptyDataItem(item));
         
@@ -385,15 +379,12 @@ public class ItemChecker {
         return violations;
     }
 
-    private List<String> checkOpItem(ItemStack item) {
+    private List<String> checkOpEnchantments(ItemStack item) {
         List<String> violations = new ArrayList<>();
 
         if (!configManager.isOpItemsEnabled()) {
             return violations;
         }
-
-        // 物品是否来自被忽略的 NBT 路径(如 MythicMobs/ItemsAdder/MMOItems)
-        final boolean ignoredNbt = configManager.isIgnoredNbtItem(item);
 
         // 物品是否包含某条允许的附魔组合子集(用于总附魔等级检查的豁免)
         final boolean hasAllowedCombo = configManager.containsAllowedEnchantmentCombination(item);
@@ -420,29 +411,6 @@ public class ItemChecker {
         if (totalLevel > configManager.getMaxTotalEnchantmentLevel() && !hasAllowedCombo) {
             violations.add(String.format("OP物品: 附魔总等级 %d 超过限制 %d",
                 totalLevel, configManager.getMaxTotalEnchantmentLevel()));
-        }
-
-        // 检查属性修饰符数量和数值 - 若来自被忽略的 NBT 路径则跳过
-        if (ignoredNbt) {
-            return violations;
-        }
-        if (item.hasItemMeta()) {
-            ItemMeta meta = item.getItemMeta();
-            if (meta.hasAttributeModifiers()) {
-                int attributeCount = 0;
-
-                for (Attribute attribute : Attribute.values()) {
-                    Collection<AttributeModifier> modifiers = meta.getAttributeModifiers(attribute);
-                    if (modifiers != null && !modifiers.isEmpty()) {
-                        attributeCount += modifiers.size();
-                    }
-                }
-
-                if (attributeCount > configManager.getMaxAttributeCount()) {
-                    violations.add(String.format("OP物品: 属性修饰符数量 %d 超过限制 %d",
-                        attributeCount, configManager.getMaxAttributeCount()));
-                }
-            }
         }
 
         return violations;
@@ -831,24 +799,8 @@ public class ItemChecker {
      * - 包含篡改的物品展示框（entity_data.Invisible: 1b）
      * - 包含特殊盔甲架（ShowArms, Small等属性）
      */
-    private List<String> checkBundle(ItemStack item) {
+    private List<String> checkBundle(BundleMeta bundleMeta) {
         List<String> violations = new ArrayList<>();
-        
-        // 检查是否是收纳袋
-        if (item.getType() != Material.BUNDLE) {
-            return violations;
-        }
-        
-        if (!item.hasItemMeta()) {
-            return violations;
-        }
-        
-        ItemMeta meta = item.getItemMeta();
-        
-        // 检查是否是 BundleMeta（1.21.4+）- 使用Java 16+模式匹配
-        if (!(meta instanceof BundleMeta bundleMeta)) {
-            return violations;
-        }
         
         // 获取收纳袋中的物品
         // getItems()永远不会返回null，所以不需要null检查

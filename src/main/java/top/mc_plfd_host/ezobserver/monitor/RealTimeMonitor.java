@@ -57,8 +57,8 @@ public class RealTimeMonitor {
                 }
             }, 20L, scanInterval);
         } else {
-            // 兼容旧版本
-            plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, () -> {
+            // 背包读取与修正必须在服务器主线程执行。
+            plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
                 synchronized (monitoringLock) {
                     if (!monitoringEnabled) return;
                 }

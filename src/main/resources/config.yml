@@ -152,8 +152,6 @@ banned-items:
   banned-spawn-eggs:
     - WITHER_SPAWN_EGG           # 凋零刷怪蛋
     - ENDER_DRAGON_SPAWN_EGG     # 末影龙刷怪蛋
-    - GIANT_SPAWN_EGG            # 巨人刷怪蛋
-    - ILLUSIONER_SPAWN_EGG       # 幻术师刷怪蛋
     - ELDER_GUARDIAN_SPAWN_EGG   # 远古守卫者刷怪蛋
     - WARDEN_SPAWN_EGG           # 监守者刷怪蛋
 

@@ -1,6 +1,6 @@
 package top.mc_plfd_host.ezobserver.listener;
 
-import org.bukkit.Bukkit;
+import org.bukkit.Server;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -20,6 +20,7 @@ import top.mc_plfd_host.ezobserver.EzObserver;
 import top.mc_plfd_host.ezobserver.checker.ItemChecker;
 import top.mc_plfd_host.ezobserver.config.ConfigManager;
 import top.mc_plfd_host.ezobserver.fixer.ItemFixer;
+import top.mc_plfd_host.ezobserver.util.FoliaUtil;
 
 import java.io.File;
 import java.io.IOException;
@@ -32,8 +33,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.logging.Logger;
-
-import net.kyori.adventure.text.minimessage.MiniMessage;
 
 public class ItemMoveListener implements Listener {
 
@@ -448,8 +447,7 @@ public class ItemMoveListener implements Listener {
         String itemName = item.getType().name();
         String reason = String.join(", ", violations);
 
-        // 异步处理日志和广播
-        plugin.getServer().getGlobalRegionScheduler().run(plugin, task -> {
+        FoliaUtil.runGlobalTask(plugin, () -> {
             try {
                 // 记录日志
                 if (configManager.isLogViolations()) {
@@ -486,7 +484,8 @@ public class ItemMoveListener implements Listener {
                     if ("store".equalsIgnoreCase(mode)) key = "broadcast-store";
                     else if ("fix".equalsIgnoreCase(mode)) key = "broadcast-fix";
 
-                    plugin.getServer().broadcast(plugin.getMessageManager().getMessage(key, placeholders));
+                    plugin.adventure().permission(Server.BROADCAST_CHANNEL_USERS)
+                        .sendMessage(plugin.getMessageManager().getMessage(key, placeholders));
                 }
             } catch (Exception e) {
                 logger.severe("处理违规物品时发生错误: " + e.getMessage());

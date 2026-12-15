@@ -1,5 +1,6 @@
 package top.mc_plfd_host.ezobserver.config;
 
+import org.bukkit.Keyed;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -14,6 +15,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -156,7 +158,7 @@ public class ConfigManager {
                         for (String key : attributeSection.getKeys(false)) {
                             try {
                                 double value = config.getDouble("attribute-limits." + key);
-                                attributeLimits.put(key.toUpperCase(), value);
+                                attributeLimits.put(key.toUpperCase(Locale.ROOT), value);
                             } catch (Exception e) {
                                 plugin.getLogger().warning("无效的属性限制配置: " + key + " = " + config.get("attribute-limits." + key));
                             }
@@ -403,8 +405,22 @@ public class ConfigManager {
         return unconfiguredEnchantmentMultiplier;
     }
 
+    // Attribute 在旧版是枚举，在新版是接口。通过共同的 Keyed API 读取注册名。
+    public static String attributeName(Keyed attribute) {
+        return attribute.getKey().getKey().replace('.', '_').toUpperCase(Locale.ROOT);
+    }
+
     public double getAttributeLimit(String attribute) {
-        return attributeLimits.getOrDefault(attribute.toUpperCase(), (double) maxAttributeModifierAmount);
+        String name = attribute.toUpperCase(Locale.ROOT);
+        Double limit = attributeLimits.get(name);
+        if (limit != null) {
+            return limit;
+        }
+        // 旧版 generic.max_health 等属性在新版已去掉前缀。
+        if (name.startsWith("GENERIC_") || name.startsWith("PLAYER_") || name.startsWith("HORSE_") || name.startsWith("ZOMBIE_")) {
+            name = name.substring(name.indexOf('_') + 1);
+        }
+        return attributeLimits.getOrDefault(name, (double) maxAttributeModifierAmount);
     }
 
     // 自定义禁止物品相关方法
